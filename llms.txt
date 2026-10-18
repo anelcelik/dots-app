@@ -1,0 +1,15 @@
+# Dots & Boxes
+
+> A mobile-first, anonymous, multiplayer Dots & Boxes game. No account, no cookies.
+
+Dots & Boxes is the classic pencil-and-paper game, playable free in any browser at dots.simplegames.xyz. No installation, no sign-up — pick a name and play.
+
+## Modes
+
+- **Play Random**: adaptive matchmaking drops you into a game with another random player as soon as one's available; falls back to an offline bot after 45 seconds if nobody's around.
+- **Play With Friends**: host a room, share a `/r/<code>` invite link, and configure board size and turn timer.
+- **Play vs Bot**: offline play against a bot with difficulty tiers, including a real double-cross endgame strategy on Hard. Custom board sizes supported.
+
+## Privacy
+
+No accounts, no cookies. Basic, privacy-friendly analytics (Plausible) count page visits only — no personal data, no cross-site tracking.

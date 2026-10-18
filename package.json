@@ -1,0 +1,9 @@
+{
+  "name": "dots-app",
+  "private": true,
+  "description": "Dev-only manifest for local testing. Not part of the served site — the docker image serves this directory as static files, and nginx.conf explicitly blocks this file, package-lock.json, and *.test.js from being fetched.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  }
+}

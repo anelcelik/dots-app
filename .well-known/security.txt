@@ -1,0 +1,4 @@
+Contact: mailto:info@celikovic.xyz
+Expires: 2027-08-26T00:00:00.000Z
+Canonical: https://dots.simplegames.xyz/.well-known/security.txt
+Preferred-Languages: en

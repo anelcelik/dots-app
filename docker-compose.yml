@@ -1,0 +1,21 @@
+services:
+  web:
+    image: nginx:alpine
+    container_name: dots-app
+    restart: unless-stopped
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./:/usr/share/nginx/html:ro
+    networks:
+      - net-dots-app
+    # No `ports:` — reached only via net-dots-app, forwarded by Nginx
+    # Proxy Manager (multi-homed onto every app's own dedicated network,
+    # same pattern as tictactoe-app). A dedicated per-app network, not the
+    # old flat shared `proxy` one: Docker doesn't isolate same-network
+    # containers from each other, so this container's only reachable peer
+    # is NPM, not every other site.
+
+networks:
+  net-dots-app:
+    name: net-dots-app
+    external: true

@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+  <title>Dots &amp; Boxes</title>
+  <meta name="description" content="Pick a name. Pick a mode. Play Dots &amp; Boxes online with friends or strangers — no account, no cookies, just anonymous visit counts." />
+  <meta name="theme-color" content="#0d0f14" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+  <link rel="icon" href="/icons/favicon-32.png" />
+  <link rel="stylesheet" href="/styles.css?v=4" />
+  <!-- Privacy-friendly analytics by Plausible -->
+  <script async src="https://p7x-vn3k.celikovic.xyz/js/pa-Z0_uaSsJC-Dq8fMkw8vZP.js"></script>
+  <script defer src="/plausible-init.js"></script>
+</head>
+<body>
+  <div id="toast" class="toast" hidden></div>
+
+  <main id="app">
+    <!-- Name entry -->
+    <section class="screen" id="screen-name">
+      <div class="panel">
+        <h1 class="wordmark">Dots &amp; Boxes</h1>
+        <p class="tagline">No account. No cookies. Just play.</p>
+        <label class="field-label" for="name-input">Choose your name</label>
+        <input id="name-input" class="text-input" type="text" maxlength="16" autocomplete="off" placeholder="PixelFox" />
+        <button id="name-continue" class="btn btn-primary btn-block" type="button">Continue</button>
+      </div>
+    </section>
+
+    <!-- Mode select -->
+    <section class="screen" id="screen-mode" hidden>
+      <div class="panel">
+        <h1 class="wordmark small">Dots &amp; Boxes</h1>
+        <p class="hello">Hey <span id="mode-name"></span> 👋</p>
+        <button id="mode-random" class="btn btn-primary btn-block" type="button">Play Random</button>
+        <button id="mode-friends" class="btn btn-secondary btn-block" type="button">Play With Friends</button>
+        <button id="mode-bot" class="btn btn-secondary btn-block" type="button">Play vs Bot</button>
+        <div class="mode-footer">
+          <button id="mode-howto" class="link-btn" type="button">How to Play</button>
+          <button id="mode-about" class="link-btn" type="button">About</button>
+          <button id="mode-rename" class="link-btn" type="button">Change name</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- How to play -->
+    <section class="screen" id="screen-howto" hidden>
+      <div class="panel">
+        <h2>How to Play</h2>
+        <p>Players take turns claiming an edge between two dots. Complete the 4th
+          edge of a box and it's yours — you score a point and get another turn.
+          When every box is claimed, whoever has the most boxes wins.</p>
+        <button id="howto-back" class="btn btn-secondary btn-block" type="button">Back</button>
+      </div>
+    </section>
+
+    <!-- Play Random: waiting. "Yolo mode" -- no setup screen, straight
+         from mode-select into the queue; see #mode-random's handler. -->
+    <section class="screen" id="screen-random-wait" hidden>
+      <div class="panel center">
+        <div class="spinner" aria-hidden="true"></div>
+        <p id="random-wait-text">Looking for opponents…</p>
+        <button id="random-cancel" class="btn btn-secondary btn-block" type="button">Cancel</button>
+      </div>
+    </section>
+
+    <!-- Play With Friends: room setup (host) -->
+    <section class="screen" id="screen-room-setup" hidden>
+      <div class="panel">
+        <h2>Create Private Game</h2>
+        <div class="field-label">Board Size</div>
+        <div class="chip-row wrap" id="room-board-size" data-value="6">
+          <button class="chip" data-value="4" type="button">4×4</button>
+          <button class="chip" data-value="5" type="button">5×5</button>
+          <button class="chip" data-value="6" type="button">6×6</button>
+          <button class="chip" data-value="7" type="button">7×7</button>
+          <button class="chip" data-value="8" type="button">8×8</button>
+          <button class="chip" data-value="9" type="button">9×9</button>
+          <button class="chip" data-value="10" type="button">10×10</button>
+        </div>
+        <div class="field-label">Players</div>
+        <div class="chip-row" id="room-players" data-value="4">
+          <button class="chip" data-value="2" type="button">2</button>
+          <button class="chip" data-value="3" type="button">3</button>
+          <button class="chip" data-value="4" type="button">4</button>
+        </div>
+        <div class="field-label">Turn Timer</div>
+        <div class="chip-row" id="room-timer" data-value="0">
+          <button class="chip" data-value="0" type="button">None</button>
+          <button class="chip" data-value="15" type="button">15s</button>
+          <button class="chip" data-value="30" type="button">30s</button>
+          <button class="chip" data-value="60" type="button">60s</button>
+        </div>
+        <button id="room-create" class="btn btn-primary btn-block" type="button">Create Room</button>
+        <button id="room-back" class="btn btn-secondary btn-block" type="button">Back</button>
+      </div>
+    </section>
+
+    <!-- Waiting on the relay: shared for both creating a room and joining
+         one via a shared link -- joining-text-create/-join toggle which
+         copy shows since the two flows have no code to display in common. -->
+    <section class="screen" id="screen-joining" hidden>
+      <div class="panel center">
+        <div class="spinner" aria-hidden="true"></div>
+        <p id="joining-text-create" hidden>Creating your room…</p>
+        <p id="joining-text-join">Joining room <strong id="joining-code"></strong>…</p>
+      </div>
+    </section>
+
+    <!-- Private room lobby -->
+    <section class="screen" id="screen-lobby" hidden>
+      <div class="panel">
+        <h2>Waiting Room</h2>
+        <div class="room-code-block">
+          <div class="room-code" id="lobby-code">------</div>
+          <button id="lobby-copy" class="btn btn-secondary" type="button">Copy Invite Link</button>
+        </div>
+        <ul class="player-list" id="lobby-players"></ul>
+        <button id="lobby-start" class="btn btn-primary btn-block" type="button" hidden>Start Game</button>
+        <p id="lobby-waiting-text" class="hint">Waiting for the host to start…</p>
+        <button id="lobby-leave" class="btn btn-secondary btn-block" type="button">Leave</button>
+      </div>
+    </section>
+
+    <!-- Play vs Bot setup -->
+    <section class="screen" id="screen-bot-setup" hidden>
+      <div class="panel">
+        <h2>Play vs Bot</h2>
+        <div class="field-label">Board Size</div>
+        <div class="chip-row wrap" id="bot-board-size" data-value="6">
+          <button class="chip" data-value="4" type="button">4×4</button>
+          <button class="chip" data-value="5" type="button">5×5</button>
+          <button class="chip" data-value="6" type="button">6×6</button>
+          <button class="chip" data-value="7" type="button">7×7</button>
+          <button class="chip" data-value="8" type="button">8×8</button>
+          <button class="chip" data-value="9" type="button">9×9</button>
+          <button class="chip" data-value="10" type="button">10×10</button>
+          <button class="chip" data-value="custom" type="button">Custom</button>
+        </div>
+        <div class="custom-dims" id="bot-custom-dims" hidden>
+          <div class="custom-dim-field">
+            <label for="bot-rows">Rows</label>
+            <input type="number" id="bot-rows" class="text-input" inputmode="numeric" min="2" max="15" value="6" />
+          </div>
+          <div class="custom-dim-field">
+            <label for="bot-columns">Columns</label>
+            <input type="number" id="bot-columns" class="text-input" inputmode="numeric" min="2" max="15" value="6" />
+          </div>
+        </div>
+        <div class="field-label">Difficulty</div>
+        <div class="chip-row" id="bot-difficulty" data-value="medium">
+          <button class="chip" data-value="easy" type="button">Easy</button>
+          <button class="chip" data-value="medium" type="button">Medium</button>
+          <button class="chip" data-value="hard" type="button">Hard</button>
+        </div>
+        <button id="bot-start" class="btn btn-primary btn-block" type="button">Start Game</button>
+        <button id="bot-back" class="btn btn-secondary btn-block" type="button">Back</button>
+      </div>
+    </section>
+
+    <!-- Game -->
+    <section class="screen screen-game" id="screen-game" hidden>
+      <div class="game-sidebar">
+        <div class="top">
+          <div class="brand">Dots<span>&amp;</span>Boxes</div>
+          <button id="game-leave" type="button">Leave</button>
+        </div>
+
+        <p class="reconnect-banner" id="reconnect-banner" hidden></p>
+
+        <div class="players" id="players"></div>
+      </div>
+
+      <div class="card">
+        <div class="status">
+          <div>
+            <div class="status-title" id="status-title"></div>
+            <div class="status-sub" id="status-sub"></div>
+          </div>
+          <div class="badge" id="board-badge"></div>
+        </div>
+
+        <div class="board-host" id="board-host"></div>
+
+        <div class="legend" id="legend"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- About / privacy -- reached via the small "i" button, overlaid on
+       whatever screen is behind it rather than a full navigation. -->
+  <div class="modal" id="about-modal">
+    <div class="sheet">
+      <h2>About</h2>
+      <p>Made by <a href="https://celikovic.xyz" target="_blank" rel="noopener">celikovic.xyz</a>.</p>
+      <p class="field-label">Privacy</p>
+      <ul class="about-list">
+        <li>No accounts, no sign-up — just a name you type in.</li>
+        <li>That name lives only in this browser tab's session storage. Close the tab and it's gone.</li>
+        <li>Live games pass through a relay server that never writes anything to disk and never logs who played, what moves were made, or who won.</li>
+        <li>Basic, privacy-friendly analytics (<a href="https://plausible.io" target="_blank" rel="noopener">Plausible</a>) count visits to this page — no cookies, no personal data, nothing that identifies you. No ads.</li>
+      </ul>
+      <div class="controls single">
+        <button id="about-close" class="btn btn-secondary" type="button">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Result sheet -- an overlay on top of the game screen rather than a
+       separate full-screen navigation, so the finished board stays
+       visible behind it. -->
+  <div class="modal" id="result-modal">
+    <div class="sheet">
+      <h2 id="result-headline">Game Over</h2>
+      <ul class="player-list" id="result-scores"></ul>
+      <div class="controls">
+        <button id="result-again" class="btn btn-primary" type="button">Play Again</button>
+        <button id="result-menu" class="btn btn-secondary" type="button">Menu</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
