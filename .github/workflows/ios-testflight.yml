@@ -65,14 +65,31 @@ jobs:
           keychain add-certificates
           xcode-project use-profiles
 
-      # App Store Connect refuses a second upload with the same build
-      # number; the run number is new for every run of this workflow.
+      # The version is CFBundleShortVersionString in Info.plist. The build
+      # number is the run number, new for every run (App Store Connect
+      # refuses a second upload with the same one). Both go in as build
+      # settings: the Xcode project generates the app's final Info.plist
+      # (GENERATE_INFOPLIST_FILE), which takes them from MARKETING_VERSION
+      # and CURRENT_PROJECT_VERSION, not from the values in Info.plist.
       - name: Build IPA
         run: |
-          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${{ github.run_number }}" Info.plist
+          version=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" Info.plist)
+          echo "Version $version, build ${{ github.run_number }}"
           xcode-project build-ipa \
             --project DotsBoxes.xcodeproj \
-            --scheme DotsBoxes
+            --scheme DotsBoxes \
+            --archive-xcargs "COMPILER_INDEX_STORE_ENABLE=NO MARKETING_VERSION=$version CURRENT_PROJECT_VERSION=${{ github.run_number }}"
+
+      # Stops here instead of at Apple's upload check.
+      - name: Check the version inside the app
+        run: |
+          unzip -o -q build/ios/ipa/*.ipa 'Payload/*.app/Info.plist' -d "$RUNNER_TEMP/ipa"
+          plist=$(ls "$RUNNER_TEMP"/ipa/Payload/*.app/Info.plist)
+          short=$(plutil -extract CFBundleShortVersionString raw "$plist")
+          build=$(plutil -extract CFBundleVersion raw "$plist")
+          echo "App says: version $short, build $build"
+          test "$build" = "${{ github.run_number }}"
+          test -n "$short"
 
       - name: Upload to App Store Connect
         env:

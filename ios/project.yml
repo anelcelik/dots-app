@@ -30,6 +30,9 @@ targets:
         # Bundle id, executable and the rest come from the build settings,
         # on top of Info.plist (as xtool does).
         GENERATE_INFOPLIST_FILE: YES
+        # The app's version and build number come from MARKETING_VERSION and
+        # CURRENT_PROJECT_VERSION, which the workflow passes in (version
+        # from Info.plist, build = run number).
         TARGETED_DEVICE_FAMILY: "1,2"
         SWIFT_VERSION: "6.0"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
