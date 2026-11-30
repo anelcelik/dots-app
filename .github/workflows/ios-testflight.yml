@@ -1,0 +1,90 @@
+name: iOS → TestFlight
+
+# Builds the native iPhone + iPad app (ios/) and uploads it to App Store
+# Connect, where it shows up in TestFlight and can be attached to a
+# version. Started by hand or by a v* tag:
+#   gh workflow run ios-testflight.yml
+# Signing: the App Store Connect API key in the repo secrets; Codemagic's
+# free CLI tools fetch (or make) the certificate and profile, so no Mac,
+# .p12 or Xcode UI is needed. Same setup as the Playground Tracker repo.
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  testflight:
+    runs-on: xcode-27   # GitHub's image with Xcode 27 (App Store uploads need the iOS 27 SDK from April 2027)
+    timeout-minutes: 45
+    env:
+      BUNDLE_ID: com.anelcelik.DotsBoxes
+    defaults:
+      run:
+        working-directory: ios
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select Xcode 27 or later
+        run: |
+          xcode=$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -n1)
+          sudo xcode-select -s "$xcode"
+          xcodebuild -version
+
+      # The game logic (engine, bot, online protocol, name filter, rating
+      # prompt rule): nothing goes to TestFlight that these stop.
+      - name: Core tests
+        run: swift test --package-path DotsCore --skip LiveRelay
+
+      - name: Generate the Xcode project
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Install Codemagic CLI tools
+        run: pip3 install --break-system-packages codemagic-cli-tools
+
+      - name: Fetch signing certificate & profile
+        env:
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_KEY_IDENTIFIER: ${{ secrets.APP_STORE_CONNECT_KEY_IDENTIFIER }}
+          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+          CERTIFICATE_PRIVATE_KEY: ${{ secrets.CERTIFICATE_PRIVATE_KEY }}
+        run: |
+          # --strict-match-identifier: the team also has xtool's XTL-
+          # development IDs, which a plain match could pick up too.
+          app-store-connect fetch-signing-files "$BUNDLE_ID" \
+            --type IOS_APP_STORE \
+            --strict-match-identifier \
+            --create
+          keychain initialize
+          keychain add-certificates
+          xcode-project use-profiles
+
+      # App Store Connect refuses a second upload with the same build
+      # number; the run number is new for every run of this workflow.
+      - name: Build IPA
+        run: |
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${{ github.run_number }}" Info.plist
+          xcode-project build-ipa \
+            --project DotsBoxes.xcodeproj \
+            --scheme DotsBoxes
+
+      - name: Upload to App Store Connect
+        env:
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_KEY_IDENTIFIER: ${{ secrets.APP_STORE_CONNECT_KEY_IDENTIFIER }}
+          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+        run: app-store-connect publish --path build/ios/ipa/*.ipa
+
+      # Keeps the build inspectable when the upload is what failed.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ipa
+          path: ios/build/ios/ipa/*.ipa
+          if-no-files-found: warn

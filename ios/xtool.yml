@@ -1,0 +1,6 @@
+version: 1
+bundleID: com.anelcelik.DotsBoxes
+infoPath: Info.plist
+iconPath: Resources/Assets.xcassets/AppIcon.appiconset/AppIcon.png
+resources:
+  - Resources/PrivacyInfo.xcprivacy

@@ -1,0 +1,9 @@
+.DS_Store
+/.build
+/DotsCore/.build
+/Packages
+/xtool
+xcuserdata/
+DerivedData/
+.swiftpm/
+*.ipa
