@@ -4,7 +4,17 @@ import DotsCore
 
 @main
 struct DotsBoxesApp: App {
-  @State private var model = AppModel()
+  @State private var model = Self.launchModel()
+
+  /// `-storeScene <name>` (the App Store screenshot run on GitHub) opens a
+  /// fixed scene with a throwaway name and no network; otherwise the
+  /// normal app.
+  private static func launchModel() -> AppModel {
+    guard let scene = StoreScene.fromLaunchArguments() else { return AppModel() }
+    let model = AppModel.forStoreScreenshots()
+    model.show(scene)
+    return model
+  }
 
   var body: some Scene {
     WindowGroup {

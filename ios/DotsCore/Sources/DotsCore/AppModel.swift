@@ -94,6 +94,34 @@ public final class AppModel {
     self.hapticsEnabled = defaults.object(forKey: Self.hapticsKey) as? Bool ?? true
   }
 
+  /// The app as launched for the App Store screenshots: the name
+  /// "PixelFox" already picked, nothing saved, no network.
+  public static func forStoreScreenshots() -> AppModel {
+    let suite = "dots-store-screenshots"
+    let defaults = UserDefaults(suiteName: suite)!
+    defaults.removePersistentDomain(forName: suite)
+    defaults.set(StoreScene.you, forKey: nameKey)
+    return AppModel(defaults: defaults, timing: .standard, makeTransport: { OfflineTransport() })
+  }
+
+  /// Opens straight into one of the App Store screenshot scenes.
+  public func show(_ scene: StoreScene) {
+    boot()
+    switch scene {
+    case .menu:
+      screen = .mode
+    case .friends:
+      screen = .friends
+    case .howTo:
+      screen = .howTo
+    case .botGame, .partyGame, .win:
+      guard let m = scene.match(), let state = m.state else { return }
+      match = m
+      screen = .game
+      if scene == .win { result = makeResult(m, state) }
+    }
+  }
+
   // MARK: - Boot / name
 
   public func boot() {

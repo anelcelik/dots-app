@@ -1,0 +1,109 @@
+name: App Store screenshots (iOS Simulator)
+
+# Real App Store screenshots of the iPhone + iPad app: the app runs in the
+# iOS Simulator on GitHub's Mac, opened straight into fixed scenes with
+# `-storeScene <name>` (ios/DotsCore/Sources/DotsCore/StoreScenes.swift:
+# the name "PixelFox", nothing saved, no network), and the simulator takes
+# the pictures. Started by hand:
+#   gh workflow run store-shots.yml
+# The PNGs come back as the run's artifact "store-shots":
+# iphone-*.png at the 6.9" size, ipad-*.png at the 13" size.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  shots:
+    runs-on: xcode-27   # same image as ios-testflight.yml
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: ios
+    env:
+      BUNDLE: com.anelcelik.DotsBoxes
+      SCENES: bot-game party-game win friends how-to menu
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select Xcode 27 or later
+        run: |
+          xcode=$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -n1)
+          sudo xcode-select -s "$xcode"
+          xcodebuild -version
+
+      - name: Build for the simulator
+        run: |
+          brew install xcodegen
+          xcodegen generate
+          version=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" Info.plist)
+          xcodebuild -project DotsBoxes.xcodeproj -scheme DotsBoxes \
+            -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGNING_ALLOWED=NO MARKETING_VERSION="$version" CURRENT_PROJECT_VERSION=1 \
+            build -quiet
+          echo "APP=$RUNNER_TEMP/dd/Build/Products/Release-iphonesimulator/DotsBoxes.app" >> "$GITHUB_ENV"
+
+      # The newest iOS runtime's biggest iPhone (6.9": 1320 x 2868) and
+      # 13-inch iPad Pro (2064 x 2752): the sizes App Store Connect asks for.
+      - name: Pick the simulators
+        run: |
+          cat > "$RUNNER_TEMP/pick.py" <<'PY'
+          import json, re, subprocess, sys
+          want = sys.argv[1]
+          d = json.loads(subprocess.check_output(['xcrun', 'simctl', 'list', 'devices', 'available', '-j']))
+          best = None
+          for runtime, devices in d['devices'].items():
+              m = re.search(r'iOS-(\d+)-(\d+)', runtime)
+              if not m:
+                  continue
+              for dev in devices:
+                  if re.search(want, dev['name']):
+                      key = (int(m[1]), int(m[2]), dev['name'])
+                      if best is None or key > best[0]:
+                          best = (key, dev['udid'])
+          if not best:
+              sys.exit('no simulator like ' + want)
+          print(best[0], file=sys.stderr)
+          print(best[1])
+          PY
+          echo "IPHONE=$(python3 "$RUNNER_TEMP/pick.py" 'iPhone .*Pro Max')" >> "$GITHUB_ENV"
+          echo "IPAD=$(python3 "$RUNNER_TEMP/pick.py" 'iPad Pro 13')" >> "$GITHUB_ENV"
+
+      - name: Take the screenshots
+        run: |
+          out="$RUNNER_TEMP/shots"
+          mkdir -p "$out"
+          for pair in "iphone:$IPHONE" "ipad:$IPAD"; do
+            kind=${pair%%:*}; udid=${pair#*:}
+            xcrun simctl boot "$udid" || true
+            xcrun simctl bootstatus "$udid" -b
+            xcrun simctl status_bar "$udid" override --time 9:41 \
+              --dataNetwork wifi --wifiMode active --wifiBars 3 \
+              --cellularMode active --cellularBars 4 \
+              --batteryState charged --batteryLevel 100
+            xcrun simctl ui "$udid" appearance dark
+            xcrun simctl install "$udid" "$APP"
+            n=1
+            for scene in $SCENES; do
+              xcrun simctl terminate "$udid" "$BUNDLE" 2>/dev/null || true
+              xcrun simctl launch "$udid" "$BUNDLE" -storeScene "$scene"
+              sleep 5   # launch, plus the result sheet's spring
+              xcrun simctl io "$udid" screenshot "$out/$kind-$n-$scene.png"
+              n=$((n + 1))
+            done
+            xcrun simctl shutdown "$udid" || true
+          done
+          ls -la "$out"
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: store-shots
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: warn
